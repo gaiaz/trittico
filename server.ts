@@ -2,7 +2,7 @@ import { Server, Room, type Client } from '@colyseus/core'
 import { WebSocketTransport } from '@colyseus/ws-transport'
 import express from 'express'
 import { randomBytes } from 'node:crypto'
-import { bounds, blade, H,R, type State, type Mode } from './shared.ts'
+import { bounds, blade, hostIndex, maxScreens, H,R, type State, type Mode } from './shared.ts'
 const clamp=(x:number,a:number,b:number)=>Math.min(b,Math.max(a,x))
 class Table extends Room {
   maxClients=3
@@ -10,20 +10,25 @@ class Table extends Room {
   index(c:Client){return this.game.seats.findIndex(s=>s?.id===c.sessionId)}
   serve(direction=1){
     const s=this.game, edges=bounds(s)
-    s.x=s.mode==='Prova'?24:edges[3]/2
+    s.x=s.mode==='Prova'?24:edges.at(-1)!/2
     s.y=s.mode==='Flipper'?285:200
     s.vx=direction*650
     s.vy=s.mode==='Prova'?0:s.mode==='Flipper'?-145:36
   }
   start(mode:Mode){
-    Object.assign(this.game,{mode,phase:'gioco',score:[0,0],passes:0,flips:[0,0,0],bats:[200,200]})
+    Object.assign(this.game,{mode,phase:'gioco',score:[0,0],passes:0,flips:this.game.seats.map(()=>0),bats:[200,200]})
     this.serve()
   }
-  onCreate(){
+  onCreate(options:{count?:number}={}){
+    const count=options.count??3
+    if(!Number.isInteger(count)||count<1||count>maxScreens)throw new Error('Numero di dispositivi non valido')
+    this.maxClients=count
+    this.game.seats=Array(count).fill(null)
+    this.game.flips=Array(count).fill(0)
     this.roomId=randomBytes(4).toString('hex').toUpperCase()
     const s=this.game
     this.onMessage('seat',(c,i)=>{
-      if(!Number.isInteger(i)||i<0||i>2||s.seats[i]||s.phase!=='attesa')return
+      if(!Number.isInteger(i)||i<0||i>=s.seats.length||s.seats[i]||s.phase!=='attesa')return
       const old=this.index(c)
       if(old>=0)s.seats[old]=null
       s.seats[i]={id:c.sessionId,width:800,aspect:2,ready:false}
@@ -37,11 +42,11 @@ class Table extends Room {
       seat.aspect=aspect;seat.width=w;seat.ready=true
     })
     this.onMessage('start',(c,m)=>{
-      if(this.index(c)===1&&s.seats.every(p=>p?.ready)&&['Prova','Hockey','Flipper'].includes(m))this.start(m)
+      if(this.index(c)===hostIndex(s.seats.length)&&s.seats.every(p=>p?.ready)&&['Prova','Hockey','Flipper'].includes(m))this.start(m)
     })
     this.onMessage('move',(c,y)=>{
       const i=this.index(c)
-      if(s.phase==='gioco'&&s.mode==='Hockey'&&(i===0||i===2)&&Number.isFinite(y))s.bats[i/2]=clamp(y,42,H-42)
+      if(s.phase==='gioco'&&s.mode==='Hockey'&&(i===0||i===s.seats.length-1)&&Number.isFinite(y))s.bats[i===0?0:1]=clamp(y,42,H-42)
     })
     this.onMessage('tap',c=>{
       const i=this.index(c)
@@ -56,11 +61,14 @@ class Table extends Room {
   step(dt:number){
     const s=this.game
     if(s.phase!=='gioco')return
-    const b=bounds(s), end=b[3],old=s.x
+    const b=bounds(s), end=b.at(-1)!,old=s.x
+    if(s.mode==='Hockey'&&s.seats.length===1){
+      s.bats[1]=clamp(s.bats[1]+clamp(s.y-s.bats[1],-110*dt,110*dt),42,H-42)
+    }
     s.x+=s.vx*dt;s.y+=s.vy*dt
     if(s.y<R||s.y>H-R){s.y=clamp(s.y,R,H-R);s.vy*=-1}
     if(s.mode==='Flipper'){
-      for(const edge of b.slice(1,3))if((old<edge)!==(s.x<edge))s.passes++
+      for(const edge of b.slice(1,-1))if((old<edge)!==(s.x<edge))s.passes++
       s.flips.forEach((t,i)=>{
         const [x,y,u,v]=blade(b[i],b[i+1],t),dx=u-x,dy=v-y
         const k=clamp(((s.x-x)*dx+(s.y-y)*dy)/(dx*dx+dy*dy),0,1)

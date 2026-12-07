@@ -13,6 +13,7 @@ async def test():
         url=os.getenv("URL","http://127.0.0.1:2567")
         for p in pages:
             await p.goto(url)
+        await left.locator("#devices").fill("3")
         await left.get_by_text("Crea stanza").click()
         await expect(left.locator("#code")).to_have_text(__import__("re").compile("[A-F0-9]{8}"))
         code=await left.locator("#code").inner_text()
@@ -29,7 +30,7 @@ async def test():
             await expect(p.locator("#arena")).to_have_attribute("data-ball","true",timeout=15000)
             await expect(p.locator("canvas")).to_be_visible()
         print("OK: pallina nelle tre camere da sinistra a destra",flush=True)
-        await center.locator("select").select_option("Hockey")
+        await center.locator("#controls select").select_option("Hockey")
         await center.locator("#start").click()
         for p in [left,right]:
             await p.mouse.move(150,170)
@@ -41,7 +42,7 @@ async def test():
         await center.get_by_text("Rivincita").click()
         await expect(left.locator("#status")).to_contain_text("0 – 0")
         print("OK: trascinamento, vittoria e rivincita",flush=True)
-        await center.locator("select").select_option("Flipper")
+        await center.locator("#controls select").select_option("Flipper")
         await center.locator("#start").click()
         await left.locator("#arena").click(position={"x":90,"y":150})
         await expect(right.locator("#status")).to_contain_text("1 passaggio",timeout=15000)

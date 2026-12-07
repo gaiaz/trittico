@@ -1,5 +1,12 @@
 export const H = 400, R = 10
-export const names = ['Sinistra','Centro','Destra']
+export const maxScreens = 16
+export function hostIndex(count:number){return count===3?1:0}
+export function seatName(i:number,count:number){
+  if(count===1)return 'Schermo unico'
+  if(i===0)return 'Sinistra'
+  if(i===count-1)return 'Destra'
+  return count===3?'Centro':'Posto '+(i+1)
+}
 export type Mode = 'Prova'|'Hockey'|'Flipper'
 export type Seat = { id:string, width:number, aspect:number, ready:boolean }
 export type State = {
