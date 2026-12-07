@@ -15,8 +15,10 @@ async function renderer(){
   app=a;ink=new Graphics();app.stage.addChild(ink);el('#arena').append(app.canvas)
   app.ticker.add(draw)
 }
+// Keep a landscape playing area centered inside narrow or split-screen windows.
+function fieldHeight(){return Math.min(innerHeight,innerWidth/1.1)}
 function camera(){
-  const b=bounds(s),w=b[idx+1]-b[idx],scale=Math.min(innerWidth/w,innerHeight/H)
+  const b=bounds(s),w=b[idx+1]-b[idx],scale=Math.min(innerWidth/w,fieldHeight()/H)
   return {b,scale,top:(innerHeight-H*scale)/2,left:(innerWidth-w*scale)/2}
 }
 function draw(){
@@ -74,9 +76,9 @@ el('form').onsubmit=e=>{e.preventDefault();enter(false)}
 function calibrate(){
   const field=el<HTMLInputElement>('#width')
   if(!field.reportValidity())return
-  if(innerWidth<=innerHeight){error('Ruota il dispositivo in orizzontale.');return}
+  const aspect=innerWidth/fieldHeight()
   error('')
-  room.send('calibrate',{width:Math.round(field.value?Number(field.value)*8:H*innerWidth/innerHeight),aspect:innerWidth/innerHeight})
+  room.send('calibrate',{width:Math.round(field.value?Number(field.value)*8:H*aspect),aspect})
 }
 el('#ready').onclick=calibrate
 el('#start').onclick=()=>room.send('start',el<HTMLSelectElement>('select').value)
